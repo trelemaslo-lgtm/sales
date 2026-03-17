@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Sales BUSINESS</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<style>
+body {
+  font-family: Arial;
+  background: #020617;
+  color: white;
+  text-align: center;
+}
+
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+
+.row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+input, select {
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+}
+
+button {
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  cursor: pointer;
+  margin: 5px;
+}
+
+.report {
+  background: rgba(255,255,255,0.05);
+  padding: 20px;
+  border-radius: 15px;
+  margin-top: 20px;
+  text-align: left;
+}
+
+canvas {
+  background: white;
+  border-radius: 15px;
+  margin-top: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>💼 Sales BUSINESS</h1>
+
+<div id="inputs"></div>
+
+<button onclick="addRow()">➕ День</button>
+
+<br><br>
+
+<button onclick="build()">📊 Построить</button>
+<button onclick="generateReport()">📑 Отчёт</button>
+<button onclick="exportReport()">📤 Скачать отчёт</button>
+
+<div id="report" class="report"></div>
+
+<canvas id="chart" width="900" height="400"></canvas>
+</div>
+
+<script>
+let chart;
+let globalData = [];
+
+function addRow(date='', value='') {
+  const div = document.createElement('div');
+  div.className = 'row';
+  div.innerHTML = `
+    <input type="date" value="${date}">
+    <input type="number" placeholder="Продажи" value="${value}">
+  `;
+  document.getElementById('inputs').appendChild(div);
+}
+
+window.onload = () => addRow();
+
+function collectData() {
+  const rows = document.querySelectorAll('.row');
+  let data = [];
+
+  rows.forEach(r => {
+    const date = r.children[0].value;
+    const value = parseFloat(r.children[1].value);
+    if (date && !isNaN(value)) {
+      data.push({date, value});
+    }
+  });
+
+  return data;
+}
+
+function build() {
+  globalData = collectData();
+  if (!globalData.length) return alert("Нет данных");
+
+  const labels = globalData.map(d => d.date);
+  const values = globalData.map(d => d.value);
+
+  if (chart) chart.destroy();
+
+  chart = new Chart(document.getElementById("chart"), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label: 'Продажи',
+        data: values,
+        tension: 0.4
+      }]
+    }
+  });
+}
+
+function generateReport() {
+  const data = globalData;
+  if (!data.length) return alert("Сначала построй график");
+
+  const values = data.map(d => d.value);
+
+  const sum = values.reduce((a,b)=>a+b,0);
+  const avg = sum / values.length;
+  const max = Math.max(...values);
+  const min = Math.min(...values);
+
+  const first = values[0];
+  const last = values[values.length-1];
+
+  const growth = ((last - first) / first * 100).toFixed(1);
+
+  const bestDay = data.find(d => d.value === max);
+  const worstDay = data.find(d => d.value === min);
+
+  document.getElementById("report").innerHTML = `
+    <h2>📑 Бизнес отчёт</h2>
+    <b>Общий доход:</b> ${sum}<br>
+    <b>Средний доход:</b> ${avg.toFixed(2)}<br>
+    <b>Рост:</b> ${growth}%<br><br>
+
+    <b>Лучший день:</b> ${bestDay.date} (${max})<br>
+    <b>Худший день:</b> ${worstDay.date} (${min})<br><br>
+
+    <b>KPI:</b><br>
+    - Средний чек: ${avg.toFixed(2)}<br>
+    - Стабильность: ${max - min}<br>
+  `;
+}
+
+function exportReport() {
+  const text = document.getElementById("report").innerText;
+
+  const blob = new Blob([text], {type: 'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = "report.txt";
+  a.click();
+}
+</script>
+
+</body>
+</html>
